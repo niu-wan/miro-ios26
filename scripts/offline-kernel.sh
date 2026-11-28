@@ -133,7 +133,8 @@ cmd_sync() {
 	# 的补丁必须排在这之后，否则每次 build 都会被冲掉。
 	local p
 	for p in patch-init-envp.sh patch-lookup-probe.sh \
-		patch-shared-region-einval.sh patch-dyldmap-probe.sh patch-dyldmap-apply.sh; do
+		patch-shared-region-einval.sh patch-dyldmap-probe.sh patch-dyldmap-apply.sh \
+		patch-sr-lookup-probe.sh; do
 		[ -f "$ROOT/scripts/$p" ] || continue
 		bash "$ROOT/scripts/$p" "$TREE" || die "$p 失败"
 	done
