@@ -134,7 +134,7 @@ cmd_sync() {
 	local p
 	for p in patch-init-envp.sh patch-lookup-probe.sh \
 		patch-shared-region-einval.sh patch-dyldmap-probe.sh patch-dyldmap-apply.sh \
-		patch-sr-lookup-probe.sh patch-sr-map-stops.sh; do
+		patch-sr-lookup-probe.sh patch-sr-map-stops.sh patch-dyldmap-enter.sh; do
 		[ -f "$ROOT/scripts/$p" ] || continue
 		bash "$ROOT/scripts/$p" "$TREE" || die "$p 失败"
 	done
