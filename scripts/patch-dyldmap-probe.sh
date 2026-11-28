@@ -88,14 +88,13 @@ miro_probe_dyld_cache(void)
 call = '''	/* miro: 映射进 shared region 之前，先确认内核能读到它 */
 	miro_probe_dyld_cache();
 
-	/* miro: 用与 exec 完全相同的键预建 shared region 并映射 dyld 缓存 */
+	/* miro: 解析停点参数。映射改到 vm_shared_region_enter 里做，
+	 * 因为 bsd_init 阶段 lookup/create 会挂死（exec 阶段则正常）。 */
 	{
-		extern int miro_dyld_map_early(void);
 		extern int miro_sr_stop;
 
 		PE_parse_boot_argn("miro_sr_stop", &miro_sr_stop, sizeof(miro_sr_stop));
 		printf("miro: sr_stop=%d ", miro_sr_stop);
-		(void)miro_dyld_map_early();
 	}
 
 '''
