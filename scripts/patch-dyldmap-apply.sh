@@ -109,6 +109,15 @@ miro_dyld_map_early(void)
 	uint32_t moff = 0, mcnt = 0, i;
 	int err, resid = 0;
 	kern_return_t kr = KERN_FAILURE;
+	int stop = 0;
+
+	/*
+	 * miro_stop=N：在指定阶段主动 panic，用于二分定位。
+	 * 挂死时读不到日志（loader 的 fastboot 线程一起被卡住），而 panic
+	 * 会把控制权还给 loader，日志就能取出来。
+	 *   1 = 读完头之后   2 = lookup 建出 region 之后   3 = map 之后
+	 */
+	PE_parse_boot_argn("miro_stop", &stop, sizeof(stop));
 
 	ctx = vfs_context_create(NULL);
 
@@ -134,6 +143,10 @@ miro_dyld_map_early(void)
 	if (mcnt == 0 || mcnt > 64 || moff + mcnt * 32 > 0x1000) {
 		printf("miro: early bad header moff=0x%x mcnt=%u\n", moff, mcnt);
 		goto out;
+	}
+
+	if (stop == 1) {
+		panic("miro: stop=1 after header read (mcnt=%u)", mcnt);
 	}
 
 	maps = kalloc_data(mcnt * sizeof(*maps), Z_WAITOK | Z_ZERO);
@@ -165,6 +178,9 @@ miro_dyld_map_early(void)
 	if (sr == NULL) {
 		goto out;
 	}
+	if (stop == 2) {
+		panic("miro: stop=2 after lookup (sr set)");
+	}
 
 	memset(&srfm, 0, sizeof(srfm));
 	srfm.vp = vp;
@@ -180,6 +196,9 @@ miro_dyld_map_early(void)
 	kr = miro_shared_region_map_file(sr, 1, &srfm);
 	printf("miro: early map %u mapping(s) @0x%llx -> kr=0x%x\n",
 	    mcnt, (unsigned long long)maps[0].sms_address, kr);
+	if (stop == 3) {
+		panic("miro: stop=3 after map (kr=0x%x)", kr);
+	}
 
 out:
 	if (sr != NULL) {
