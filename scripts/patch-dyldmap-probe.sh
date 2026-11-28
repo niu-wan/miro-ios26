@@ -27,8 +27,17 @@ path = tree + '/bsd/kern/bsd_init.c'
 s = open(path, encoding='utf-8', errors='surrogateescape').read()
 
 MARK = 'miro: 内核能不能读 dyld 共享缓存'
-if MARK in s:
+if MARK in s and 'miro_dyld_map_early()' in s:
     print('  已是目标状态:', path)
+    sys.exit(0)
+if MARK in s:
+    # 旧版只插了探针，补上映射调用
+    if 'miro_dyld_map_early()' not in s:
+        anchor2 = '\tmiro_probe_dyld_cache();\n\n'
+        assert anchor2 in s, '找不到探针调用点'
+        s = s.replace(anchor2, anchor2 + '\t{\n\t\textern int miro_dyld_map_early(void);\n\t\t(void)miro_dyld_map_early();\n\t}\n\n', 1)
+        open(path, 'w', encoding='utf-8', errors='surrogateescape').write(s)
+        print('  已补上映射调用:', path)
     sys.exit(0)
 
 helper = '''/*
@@ -78,6 +87,12 @@ miro_probe_dyld_cache(void)
 
 call = '''	/* miro: 映射进 shared region 之前，先确认内核能读到它 */
 	miro_probe_dyld_cache();
+
+	/* miro: 用与 exec 完全相同的键预建 shared region 并映射 dyld 缓存 */
+	{
+		extern int miro_dyld_map_early(void);
+		(void)miro_dyld_map_early();
+	}
 
 '''
 
