@@ -91,6 +91,10 @@ call = '''	/* miro: 映射进 shared region 之前，先确认内核能读到它
 	/* miro: 用与 exec 完全相同的键预建 shared region 并映射 dyld 缓存 */
 	{
 		extern int miro_dyld_map_early(void);
+		extern int miro_sr_stop;
+
+		PE_parse_boot_argn("miro_sr_stop", &miro_sr_stop, sizeof(miro_sr_stop));
+		printf("miro: sr_stop=%d ", miro_sr_stop);
 		(void)miro_dyld_map_early();
 	}
 
