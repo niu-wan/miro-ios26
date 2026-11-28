@@ -94,6 +94,9 @@ helper = r"""/*
  */
 #define MIRO_DYLD_CACHE_PATH "System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64e"
 
+/* miro: 由 bsd_init 从 boot-arg miro_sr_stop 填入，供 vm_shared_region.c 的停点使用 */
+int miro_sr_stop = 0;
+
 extern kern_return_t miro_shared_region_map_file(vm_shared_region_t shared_region,
     int count, struct _sr_file_mappings *mappings);
 
