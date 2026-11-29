@@ -37,7 +37,7 @@ miro_wdt_fire(__unused thread_call_param_t p0, __unused thread_call_param_t p1)
 	panic("miro: mapping watchdog timeout (hang in shared-region map path)");
 }
 
-static void
+void
 miro_wdt_arm(void)
 {
 	if (miro_wdt_call == NULL) {
@@ -48,7 +48,7 @@ miro_wdt_arm(void)
 	}
 }
 
-static void
+void
 miro_wdt_disarm(void)
 {
 	if (miro_wdt_call != NULL) {
@@ -165,7 +165,6 @@ miro_dyld_map_cached(vm_shared_region_t sr)
 
 	printf("miro: map start mcnt=%u ", mcnt);
 
-	miro_wdt_arm();
 	if (miro_sr_stop == 5) {
 		kr = miro_shared_region_map_file(sr, 1, &srfm);
 		printf("miro: map_file done kr=0x%x ", kr);
@@ -173,7 +172,6 @@ miro_dyld_map_cached(vm_shared_region_t sr)
 		kr = miro_sr_map_minimal(sr, maps, (int)mcnt, srfm.file_control);
 		printf("miro: minmap done kr=0x%x ", kr);
 	}
-	miro_wdt_disarm();
 
 out:
 	kfree_data(maps, mcnt * sizeof(*maps));
