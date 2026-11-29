@@ -49,21 +49,7 @@ s2 = open(p2, encoding='utf-8', errors='surrogateescape').read()
 
 if 'miro_dyld_map_cached' not in s2:
     a2 = '	kr = vm_shared_region_insert_placeholder(map, shared_region);\n'
-    b2 = ('	/* miro: region 已由 exec 建好；这里把缓存直接映射进任务地址空间。\n'
-          '	 * 不走共享区 submap（那条路径在本移植版上会卡死），\n'
-          '	 * check_np 随后直接返回 base 地址并跳过 update_task。 */\n'
-          '	{\n'
-          '		extern int miro_dyld_map_cached(vm_shared_region_t, vm_map_t);\n'
-          '		extern int miro_direct_mapped;\n'
-          '		extern void miro_wdt_arm(void);\n'
-          '		extern void miro_wdt_disarm(void);\n\n'
-          '		miro_wdt_arm();\n'
-          '		(void)miro_dyld_map_cached(shared_region, map);\n'
-          '		if (!miro_direct_mapped) {\n'
-          + a2 +
-          '		}\n'
-          '		miro_wdt_disarm();\n'
-          '	}\n')
+    b2 = a2   # 直映射改到 check_np 里做（enter 期间 map 被 exec 锁住）
     if a2 not in s2:
         print('  找不到 insert_placeholder 调用', file=sys.stderr)
         sys.exit(1)
@@ -78,6 +64,28 @@ p3 = tree + '/bsd/vm/vm_unix.c'
 s3 = open(p3, encoding='utf-8', errors='surrogateescape').read()
 
 skip_anchor = '\t\t\tif (error == 0) {\n\t\t\t\t/* Insert the shared region submap'
+call_anchor = '\t\t\tkr = vm_shared_region_start_address(shared_region, &start_address);\n\t\t\tif (kr != KERN_SUCCESS) {'
+if 'miro_dyld_map_cached(shared_region, current_map())' not in s3 and call_anchor in s3:
+    s3 = s3.replace(call_anchor,
+        '\t\t\tkr = vm_shared_region_start_address(shared_region, &start_address);\n'
+        '\t\t\tif (kr != KERN_SUCCESS && !miro_map_from_check_np) {\n'
+        '\t\t\t\textern int miro_dyld_map_cached(vm_shared_region_t, vm_map_t);\n'
+        '\t\t\t\textern void miro_wdt_arm(void);\n'
+        '\t\t\t\textern void miro_wdt_disarm(void);\n\n'
+        '\t\t\t\t/* 在这里直映射：current_map() 未被 exec 锁住 */\n'
+        '\t\t\t\tmiro_map_from_check_np = 1;\n'
+        '\t\t\t\tmiro_wdt_arm();\n'
+        '\t\t\t\t(void)miro_dyld_map_cached(shared_region, current_map());\n'
+        '\t\t\t\tmiro_wdt_disarm();\n'
+        '\t\t\t\tkr = vm_shared_region_start_address(shared_region, &start_address);\n'
+        '\t\t\t}\n'
+        '\t\t\tif (kr != KERN_SUCCESS) {', 1)
+    if 'static int miro_map_from_check_np' not in s3:
+        s3 = s3.replace('extern int miro_direct_mapped;',
+                        'extern int miro_direct_mapped;\nstatic int miro_map_from_check_np;', 1)
+    open(p3, 'w', encoding='utf-8', errors='surrogateescape').write(s3)
+    print('  check_np 已加直映射调用')
+
 if 'skip check_np' not in s3 and skip_anchor in s3:
     s3 = s3.replace(skip_anchor,
                     '\t\t\t/* skip check_np: 直映射到任务地址空间时不经共享区 submap */\n'
