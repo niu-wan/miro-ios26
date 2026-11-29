@@ -160,9 +160,19 @@ miro_dyld_map_cached(vm_shared_region_t sr)
 		goto out;
 	}
 
-	printf("miro: map start mcnt=%u ", mcnt);
-	kr = miro_shared_region_map_file(sr, 1, &srfm);
-	printf("miro: map done kr=0x%x ", kr);
+	/*
+	 * 自实现映射：绕开 vm_shared_region_map_file。
+	 * 实测那条路径在本移植版上必挂死（无论上下文、无论是否做文件 I/O），
+	 * 它内部会 vm_map_switch_to 嵌套 pmap、并在持锁状态下 copyin。
+	 * 我们只需要：把每个段按记录地址装进共享区的 submap，然后 seal。
+	 */
+	{
+		extern kern_return_t miro_sr_map_minimal(vm_shared_region_t,
+		    struct shared_file_mapping_slide_np *, int, memory_object_control_t);
+
+		kr = miro_sr_map_minimal(sr, maps, (int)mcnt, srfm.file_control);
+		printf("miro: minmap done kr=0x%x ", kr);
+	}
 
 out:
 	kfree_data(maps, mcnt * sizeof(*maps));
