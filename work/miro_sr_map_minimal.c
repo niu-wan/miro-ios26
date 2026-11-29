@@ -8,6 +8,8 @@
  * 放在本文件（osfmk/vm/vm_shared_region.c）而不是 BSD 层，因为要用到
  * vm_shared_region 的内部字段与 vm_map_enter / vm_object 接口。
  */
+extern int miro_sr_stop;
+
 kern_return_t
 miro_sr_map_minimal(vm_shared_region_t sr,
     struct shared_file_mapping_slide_np *maps, int count,
@@ -48,7 +50,11 @@ miro_sr_map_minimal(vm_shared_region_t sr,
 			sr->sr_first_mapping = addr;
 		}
 	}
-	if (kr == KERN_SUCCESS) {
+	printf("miro: base=0x%llx first=0x%llx ",
+	    (unsigned long long)sr->sr_base_address,
+	    (unsigned long long)sr->sr_first_mapping);
+
+	if (kr == KERN_SUCCESS && miro_sr_stop != 6) {
 		sr->sr_slide = 0;
 		vm_shared_region_seal(sr);
 		printf("miro: sealed first=0x%llx base=0x%llx ",
