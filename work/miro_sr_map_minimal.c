@@ -26,6 +26,9 @@ miro_sr_map_minimal(vm_shared_region_t sr,
 	sr_map = vm_shared_region_vm_map(sr);
 	obj = memory_object_control_to_vm_object(fc);
 	pmask = VM_MAP_PAGE_MASK(sr_map);
+	printf("miro: smap min=0x%llx max=0x%llx ",
+	    (unsigned long long)vm_map_min(sr_map),
+	    (unsigned long long)vm_map_max(sr_map));
 	printf("miro: minmap mcnt=%d smap=%p obj=%p ", count,
 	    (void *)VM_KERNEL_ADDRPERM(sr_map), (void *)VM_KERNEL_ADDRPERM(obj));
 	if (obj == VM_OBJECT_NULL) {
