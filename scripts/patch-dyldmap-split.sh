@@ -49,15 +49,19 @@ s2 = open(p2, encoding='utf-8', errors='surrogateescape').read()
 
 if 'miro_dyld_map_cached' not in s2:
     a2 = '	kr = vm_shared_region_insert_placeholder(map, shared_region);\n'
-    b2 = ('	/* miro: region 已由 exec 建好，这里只做纯内存映射（不碰文件系统）。\n'
-          '	 * 看门狗同时覆盖 insert_placeholder —— 挂死时能拿到最后一条打印。 */\n'
+    b2 = ('	/* miro: region 已由 exec 建好；这里把缓存直接映射进任务地址空间。\n'
+          '	 * 不走共享区 submap（那条路径在本移植版上会卡死），\n'
+          '	 * check_np 随后直接返回 base 地址并跳过 update_task。 */\n'
           '	{\n'
-          '		extern int miro_dyld_map_cached(vm_shared_region_t);\n'
+          '		extern int miro_dyld_map_cached(vm_shared_region_t, vm_map_t);\n'
+          '		extern int miro_direct_mapped;\n'
           '		extern void miro_wdt_arm(void);\n'
           '		extern void miro_wdt_disarm(void);\n\n'
           '		miro_wdt_arm();\n'
-          '		(void)miro_dyld_map_cached(shared_region);\n'
+          '		(void)miro_dyld_map_cached(shared_region, map);\n'
+          '		if (!miro_direct_mapped) {\n'
           + a2 +
+          '		}\n'
           '		miro_wdt_disarm();\n'
           '	}\n')
     if a2 not in s2:
@@ -68,4 +72,22 @@ if 'miro_dyld_map_cached' not in s2:
     print('  已在 enter 里插入钩子:', p2)
 else:
     print('  enter 钩子已是目标状态')
+
+# ---------------------------------------------------------------- check_np 跳过 update_task
+p3 = tree + '/bsd/vm/vm_unix.c'
+s3 = open(p3, encoding='utf-8', errors='surrogateescape').read()
+
+skip_anchor = '\t\t\tif (error == 0) {\n\t\t\t\t/* Insert the shared region submap'
+if 'skip check_np' not in s3 and skip_anchor in s3:
+    s3 = s3.replace(skip_anchor,
+                    '\t\t\t/* skip check_np: 直映射到任务地址空间时不经共享区 submap */\n'
+                    '\t\t\tif (error == 0 && !miro_direct_mapped) {\n'
+                    '\t\t\t\t/* Insert the shared region submap', 1)
+    if 'extern int miro_direct_mapped;' not in s3:
+        s3 = s3.replace('\n/*\n * shared_region_check_np:',
+                        '\nextern int miro_direct_mapped;\n\n/*\n * shared_region_check_np:', 1)
+    open(p3, 'w', encoding='utf-8', errors='surrogateescape').write(s3)
+    print('  check_np 已改为直映射时跳过 update_task')
+else:
+    print('  check_np 跳过逻辑已存在或锚点未命中')
 PY
