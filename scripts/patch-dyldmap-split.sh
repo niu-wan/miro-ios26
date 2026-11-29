@@ -80,9 +80,6 @@ if 'miro_dyld_map_cached(shared_region, current_map())' not in s3 and call_ancho
         '\t\t\t\tkr = vm_shared_region_start_address(shared_region, &start_address);\n'
         '\t\t\t}\n'
         '\t\t\tif (kr != KERN_SUCCESS) {', 1)
-    if 'static int miro_map_from_check_np' not in s3:
-        s3 = s3.replace('extern int miro_direct_mapped;',
-                        'extern int miro_direct_mapped;\nstatic int miro_map_from_check_np;', 1)
     open(p3, 'w', encoding='utf-8', errors='surrogateescape').write(s3)
     print('  check_np 已加直映射调用')
 
