@@ -27,7 +27,7 @@ static thread_call_t    miro_wdt_call = NULL;
 
 extern kern_return_t miro_shared_region_map_file(vm_shared_region_t shared_region,
     int count, struct _sr_file_mappings *mappings);
-extern kern_return_t miro_sr_map_minimal(vm_shared_region_t sr,
+extern kern_return_t miro_sr_map_minimal(vm_shared_region_t sr, vm_map_t target,
     struct shared_file_mapping_slide_np *maps, int count,
     memory_object_control_t fc);
 
@@ -102,8 +102,10 @@ miro_dyld_prefetch(void)
 	return 0;
 }
 
+int miro_direct_mapped = 0;
+
 int
-miro_dyld_map_cached(vm_shared_region_t sr)
+miro_dyld_map_cached(vm_shared_region_t sr, vm_map_t target)
 {
 	static int attempted = 0;
 	unsigned char *hdr;
@@ -169,8 +171,11 @@ miro_dyld_map_cached(vm_shared_region_t sr)
 		kr = miro_shared_region_map_file(sr, 1, &srfm);
 		printf("miro: map_file done kr=0x%x ", kr);
 	} else {
-		kr = miro_sr_map_minimal(sr, maps, (int)mcnt, srfm.file_control);
+		kr = miro_sr_map_minimal(sr, target, maps, (int)mcnt, srfm.file_control);
 		printf("miro: minmap done kr=0x%x ", kr);
+		if (kr == KERN_SUCCESS && target != VM_MAP_NULL) {
+			miro_direct_mapped = 1;
+		}
 	}
 
 out:
