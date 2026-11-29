@@ -83,9 +83,12 @@ call = '''	/* miro: 映射进 shared region 之前，先确认内核能读到它
 	 * 因为 bsd_init 阶段 lookup/create 会挂死（exec 阶段则正常）。 */
 	{
 		extern int miro_sr_stop;
+		extern int miro_dyld_prefetch(void);
 
 		PE_parse_boot_argn("miro_sr_stop", &miro_sr_stop, sizeof(miro_sr_stop));
 		printf("miro: sr_stop=%d ", miro_sr_stop);
+		/* 预读缓存头：exec 期间做文件 I/O 会挂死，必须在这里读好 */
+		(void)miro_dyld_prefetch();
 	}
 
 '''
