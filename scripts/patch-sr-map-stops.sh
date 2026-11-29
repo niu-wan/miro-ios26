@@ -55,7 +55,10 @@ if 'extern int miro_sr_stop' not in s:
          + s[head:])
 
 # 1) acquire 之后
-a1 = '	vm_shared_region_acquire(shared_region);\n'
+a1 = ('	vm_shared_region_acquire(shared_region);\n'
+      '\n'
+      '	/*\n'
+      '	 * Did someone race in and map this shared region already')
 b1 = (a1
       + '\n	/* miro: map_file 细粒度停点 */\n'
       + '	if (miro_sr_stop == 1) {\n'
