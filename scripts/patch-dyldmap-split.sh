@@ -49,12 +49,17 @@ s2 = open(p2, encoding='utf-8', errors='surrogateescape').read()
 
 if 'miro_dyld_map_cached' not in s2:
     a2 = '	kr = vm_shared_region_insert_placeholder(map, shared_region);\n'
-    b2 = ('	/* miro: region 已由 exec 建好，这里只做纯内存映射（不碰文件系统） */\n'
+    b2 = ('	/* miro: region 已由 exec 建好，这里只做纯内存映射（不碰文件系统）。\n'
+          '	 * 看门狗同时覆盖 insert_placeholder —— 挂死时能拿到最后一条打印。 */\n'
           '	{\n'
-          '		extern int miro_dyld_map_cached(vm_shared_region_t);\n\n'
+          '		extern int miro_dyld_map_cached(vm_shared_region_t);\n'
+          '		extern void miro_wdt_arm(void);\n'
+          '		extern void miro_wdt_disarm(void);\n\n'
+          '		miro_wdt_arm();\n'
           '		(void)miro_dyld_map_cached(shared_region);\n'
-          '	}\n\n'
-          + a2)
+          + a2 +
+          '		miro_wdt_disarm();\n'
+          '	}\n')
     if a2 not in s2:
         print('  找不到 insert_placeholder 调用', file=sys.stderr)
         sys.exit(1)
