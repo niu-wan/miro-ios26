@@ -23,12 +23,23 @@ set -uo pipefail
 TREE=${1:?用法: $0 <xnu-src>}
 [ -f "$TREE/osfmk/vm/vm_shared_region.c" ] || { echo "不像 xnu 树：$TREE" >&2; exit 1; }
 
-python3 - "$TREE" <<'PY'
+TPL="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/work/miro_sr_map_minimal.c"
+python3 - "$TREE" "$TPL" <<'PY'
 import sys
 
 tree = sys.argv[1]
+tpl_path = sys.argv[2]
 path = tree + '/osfmk/vm/vm_shared_region.c'
 s = open(path, encoding='utf-8', errors='surrogateescape').read()
+
+if 'miro_sr_map_minimal' not in s:
+    body = open(tpl_path, encoding='utf-8').read()
+    a6 = 'kern_return_t\nvm_shared_region_map_file(\n'
+    assert a6 in s, '找不到 map_file 定义'
+    s = s.replace(a6, body + '\n' + a6, 1)
+    print('  已插入自实现映射函数')
+    open(path, 'w', encoding='utf-8', errors='surrogateescape').write(s)
+
 
 MARK = 'miro: map_file 细粒度停点'
 if MARK in s and 'miro_sr_stop == 9' in s and 'extern int miro_sr_stop' in s:
