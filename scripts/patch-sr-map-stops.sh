@@ -55,15 +55,12 @@ if 'extern int miro_sr_stop' not in s:
          + s[head:])
 
 # 1) acquire 之后
-a1 = ('	vm_shared_region_acquire(shared_region);\n'
-      '\n'
-      '	/*\n'
-      '	 * Did someone race in and map this shared region already')
-b1 = (a1
-      + '\n	/* miro: map_file 细粒度停点 */\n'
-      + '	if (miro_sr_stop == 1) {\n'
-      + '		panic("miro: map stop=1 after acquire");\n'
-      + '	}\n')
+a1 = '	if (shared_region->sr_first_mapping != -1) {\n'
+b1 = ('	/* miro: map_file 停点 1 */\n'
+      '	if (miro_sr_stop == 1) {\n'
+      '		panic("miro: map stop=1 after acquire");\n'
+      '	}\n'
+      + a1)
 if 'map stop=1' not in s:
     assert a1 in s, 'acquire 锚点未找到'
     s = s.replace(a1, b1, 1)
