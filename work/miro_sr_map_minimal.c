@@ -11,7 +11,7 @@
 extern int miro_sr_stop;
 
 kern_return_t
-miro_sr_map_minimal(vm_shared_region_t sr,
+miro_sr_map_minimal(vm_shared_region_t sr, vm_map_t target,
     struct shared_file_mapping_slide_np *maps, int count,
     memory_object_control_t fc)
 {
@@ -23,7 +23,8 @@ miro_sr_map_minimal(vm_shared_region_t sr,
 	kern_return_t kr = KERN_SUCCESS;
 	int i;
 
-	sr_map = vm_shared_region_vm_map(sr);
+	/* target 非空时直接映射进任务地址空间（绝对地址），绕开共享区 submap */
+	sr_map = (target != VM_MAP_NULL) ? target : vm_shared_region_vm_map(sr);
 	obj = memory_object_control_to_vm_object(fc);
 	pmask = VM_MAP_PAGE_MASK(sr_map);
 	printf("miro: smap min=0x%llx max=0x%llx ",
@@ -35,7 +36,9 @@ miro_sr_map_minimal(vm_shared_region_t sr,
 		return KERN_FAILURE;
 	}
 	for (i = 0; i < count; i++) {
-		addr = maps[i].sms_address - sr->sr_base_address;
+		addr = (target != VM_MAP_NULL)
+		    ? maps[i].sms_address
+		    : maps[i].sms_address - sr->sr_base_address;
 		kr = vm_map_enter(sr_map, &addr,
 		    vm_map_round_page(maps[i].sms_size, pmask),
 		    0, vf, obj,
@@ -50,7 +53,8 @@ miro_sr_map_minimal(vm_shared_region_t sr,
 			break;
 		}
 		if (sr->sr_first_mapping == (mach_vm_offset_t)-1) {
-			sr->sr_first_mapping = addr;
+			/* check_np 返回 base + first_mapping；直映射时我们希望它等于 base */
+			sr->sr_first_mapping = (target != VM_MAP_NULL) ? 0 : addr;
 		}
 	}
 	printf("miro: base=0x%llx first=0x%llx ",
