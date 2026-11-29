@@ -103,6 +103,7 @@ miro_dyld_prefetch(void)
 }
 
 int miro_direct_mapped = 0;
+static int miro_map_from_check_np = 0;
 
 int
 miro_dyld_map_cached(vm_shared_region_t sr, vm_map_t target)
